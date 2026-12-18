@@ -17,7 +17,7 @@
    Recency is the tiebreak and comes for free: getAllProfiles returns rows
    newest-first, and we sort stably, so equally-scored people keep that order.
    ============================================================ */
-
+//Changes are made so that bios with at least 30 words are more important than photos and skills
 // ---- tunable weights -------------------------------------------------------
 // Top-level split. completeness > relevance, so the most fleshed-out profiles
 // lead (photos > bio > skills); relevance personalises within similar tiers.
@@ -29,7 +29,8 @@ const REL = { university: 0.34, skills: 0.28, interests: 0.24, major: 0.08, buil
 
 // Completeness sub-weights (sum ~1): photos dominate, then bio, then skills —
 // the product call for what makes a profile worth surfacing.
-const COMP = { photos: 0.55, bio: 0.30, skills: 0.15 };
+const COMP = { photos: 0.30, bio: 0.55, skills: 0.15 }; //swapped bio & photos nums so bio>photo
+export const minWords = 30; //is word counter so bios with at least 30 words get shown on top
 
 // Words too generic to count as a shared "building" signal.
 const BUILDING_STOP = new Set([
@@ -46,6 +47,14 @@ const norm = (s) => String(s == null ? '' : s).trim().toLowerCase();
 // share names across both shapes, so only this one needs reconciling.
 const uniOf = (o) => norm(o && (o.university || o.uni));
 
+export function bioWordCount(bio) { //this function is the whitespace-delimited word counter for bio
+  const text = String(bio == null ? '' : bio).trim();//it guards the null/undefinied and maybe spaces
+  if (!text) return 0;
+  return text.split(/\s+/).length;
+}
+function bioTier(row) {//this function maps profile row to tier 1 (>=minWords) or tier 0 (<minWords)
+  return bioWordCount(row && row.bio) >= minWords ? 1 : 0;
+}
 // Fraction of the VIEWER's values that this person also has (0..1). Anchored on
 // the viewer's set so it answers "how many of MY skills do they share?" — a
 // person with a huge skill list doesn't get a free boost. 0 when the viewer has
@@ -99,11 +108,14 @@ function relevanceScore(row, viewer) {
 
 // 0..1 — how complete the profile is. Photos > bio > skills.
 function completenessScore(row) {
+  const safeRow = row && typeof row === 'object' ? row : {};
+  //safeRow guards non-object rows so null/undefinied entries aren't thrown
   const photos = arr(row.photos).filter((u) => typeof u === 'string' && u.length);
   const photoScore = Math.min(photos.length, 3) / 3;            // 0, .33, .67, 1
 
-  const bioLen = String(row.bio || '').trim().length;
-  const bioScore = bioLen ? Math.min(bioLen, 140) / 140 : 0;    // ramps to full at ~140 chars
+  //const bioLen = String(row.bio || '').trim().length;
+  //changed bioScore so it now scales by word count than 140 ch, bioLen is commented out for that reason 
+  const bioScore = Math.min(bioWordCount(safeRow.bio), minWords) / minWords;    // ramps to full at ~140 chars
 
   const skillCount = arr(row.skills).filter(Boolean).length;
   const skillScore = Math.min(skillCount, 4) / 4;               // full at 4+ skills
