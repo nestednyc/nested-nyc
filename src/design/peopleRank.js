@@ -140,8 +140,9 @@ export function scorePerson(row, viewer) {
 export function rankPeople(rows, viewer) {
   const list = Array.isArray(rows) ? rows.slice() : [];
   return list
-    .map((row, i) => ({ row, i, score: scorePerson(row, viewer) }))
-    .sort((a, b) => b.score - a.score || a.i - b.i) // score desc, then stable by input order
+    .map((row, i) => ({ row, i, tier: bioTier, score: scorePerson(row, viewer) })) //added bioTier
+    .sort((a, b) => b.tier - a.tier || b.score - a.score || a.i - b.i) //commented out the previous one and this one sorts tier first then scorePerson desending then input index
+    //.sort((a, b) => b.score - a.score || a.i - b.i) // score desc, then stable by input order
     .map((d) => d.row);
 }
 
